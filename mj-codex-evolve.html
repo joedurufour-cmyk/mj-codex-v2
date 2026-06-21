@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MJ-CODX EVOLVE — Sistema de Iteración con Memoria</title>
+<meta name="theme-color" content="#0B0E12">
+<style>
+  :root{
+    --bg:#0B0E12; --bg-panel:#0F1318; --bg-card:#12171D;
+    --text:#E8E6DF; --text-dim:#7C8591; --accent:#FF4D2E;
+    --line:#3A4048; --ok:#5BD9A8; --warn:#F2B84B; --seed:#4DD2E8;
+    --track-subject:#5B8CFF; --track-style:#FF4D2E; --track-light:#F2B84B;
+    --track-comp:#5BD9A8; --track-param:#B98CFF;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{ background:var(--bg); color:var(--text); font-family:'Inter',sans-serif; min-height:100%; }
+  body{ display:flex; flex-direction:column; min-height:100vh; }
+  .mono{ font-family:'JetBrains Mono','Courier New',monospace; }
+
+  header{ padding:18px 24px; border-bottom:1px solid var(--line); }
+  header .brand{ font-family:'JetBrains Mono',monospace; font-size:15px; letter-spacing:0.5px; }
+  header .brand .v{ color:var(--accent); }
+  header .sub{ color:var(--text-dim); font-size:11px; font-family:'JetBrains Mono',monospace; margin-top:3px; }
+
+  .stage{ flex:1; display:grid; grid-template-columns:1fr 1fr; min-height:0; }
+  @media (max-width:900px){ .stage{ grid-template-columns:1fr; } }
+  .panel{ padding:22px 24px 40px; overflow-y:auto; }
+  .panel.left{ border-right:1px solid var(--line); }
+
+  .section-label{
+    font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:1.5px;
+    text-transform:uppercase; color:var(--text-dim); margin:24px 0 10px;
+    display:flex; align-items:center; gap:8px;
+  }
+  .section-label:first-of-type{ margin-top:0; }
+  .section-label::after{ content:''; flex:1; height:1px; background:var(--line); }
+  .section-label.ok{ color:var(--ok); }
+  .section-label.warn{ color:var(--warn); }
+
+  textarea, input[type=text], select{
+    width:100%; background:var(--bg-panel); border:1px solid var(--line); color:var(--text);
+    font-family:'JetBrains Mono',monospace; font-size:13px; padding:11px; border-radius:4px;
+  }
+  textarea{ min-height:70px; resize:vertical; line-height:1.5; }
+  textarea:focus, input:focus, select:focus{ outline:none; border-color:var(--accent); }
+  textarea::placeholder, input::placeholder{ color:var(--text-dim); }
+
+  .chip-group{ display:flex; flex-wrap:wrap; gap:8px; }
+  .chip{
+    font-family:'JetBrains Mono',monospace; font-size:12px; padding:7px 12px;
+    border:1px solid var(--line); border-radius:3px; background:transparent;
+    color:var(--text-dim); cursor:pointer; user-select:none; transition:all .15s;
+  }
+  .chip:hover{ border-color:var(--text-dim); color:var(--text); }
+  .chip.active{ border-color:var(--accent); color:var(--accent); background:rgba(255,77,46,0.08); }
+  .chip.ok.active{ border-color:var(--ok); color:var(--ok); background:rgba(91,217,168,0.08); }
+  .chip.warn.active{ border-color:var(--warn); color:var(--warn); background:rgba(242,184,75,0.08); }
+
+  .hint{ font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--text-dim); margin-top:6px; line-height:1.5; }
+
+  .compile-btn{
+    margin-top:24px; width:100%; background:var(--accent); color:#0B0E12; border:none;
+    font-family:'JetBrains Mono',monospace; font-size:13px; letter-spacing:1px; text-transform:uppercase;
+    padding:14px; border-radius:4px; cursor:pointer; font-weight:600; transition:filter .15s;
+  }
+  .compile-btn:hover{ filter:brightness(1.1); }
+  .compile-btn:disabled{ opacity:0.4; cursor:not-allowed; }
+
+  .out-title{ font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:1.5px; text-transform:uppercase; color:var(--text-dim); margin-bottom:14px; }
+
+  .memory-block{ margin-bottom:16px; background:var(--bg-card); border:1px solid var(--line); border-radius:4px; padding:14px; }
+  .memory-header{ display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+  .memory-title{ font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--text); }
+  .memory-date{ font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--text-dim); }
+  .memory-prompt{ font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--text-dim); line-height:1.5; margin-bottom:10px; word-break:break-word; }
+  .memory-tags{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+  .memory-tag{ font-family:'JetBrains Mono',monospace; font-size:10px; padding:3px 8px; border-radius:2px; border:1px solid var(--line); color:var(--text-dim); }
+  .memory-tag.ok{ border-color:var(--ok); color:var(--ok); }
+  .memory-tag.warn{ border-color:var(--warn); color:var(--warn); }
+  .memory-tag.accent{ border-color:var(--accent); color:var(--accent); }
+  .memory-feedback{ font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--text); line-height:1.5; padding:10px; background:var(--bg-panel); border-radius:3px; margin-bottom:8px; }
+  .memory-actions{ display:flex; gap:8px; }
+  .memory-btn{
+    font-family:'JetBrains Mono',monospace; font-size:11px; padding:6px 10px;
+    border:1px solid var(--line); border-radius:3px; background:transparent;
+    color:var(--text-dim); cursor:pointer; transition:all .15s;
+  }
+  .memory-btn:hover{ color:var(--text); border-color:var(--text-dim); }
+  .memory-btn.primary{ background:var(--accent); color:#0B0E12; border-color:var(--accent); }
+
+  .correction-block{ background:var(--bg-panel); border:1px solid var(--line); border-left:3px solid var(--ok); border-radius:3px; padding:12px; margin-bottom:10px; }
+  .correction-title{ font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--ok); margin-bottom:6px; }
+  .correction-text{ font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--text); line-height:1.5; }
+
+  .empty-state{ color:var(--text-dim); font-family:'JetBrains Mono',monospace; font-size:13px; line-height:1.7; padding:30px 0; }
+  .empty-state .blink{ animation:blink 1.1s steps(2) infinite; }
+  @keyframes blink{ 50%{ opacity:0; } }
+
+  .stats-bar{ display:flex; gap:16px; margin-bottom:16px; padding:10px 12px; background:var(--bg-card); border:1px solid var(--line); border-radius:4px; }
+  .stat{ font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--text-dim); }
+  .stat b{ color:var(--text); }
+
+  footer{ border-top:1px solid var(--line); padding:12px 24px; font-family:'JetBrains Mono',monospace; font-size:10.5px; color:var(--text-dim); text-align:center; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">MJ<span class="v">·</span>CODEX <span class="v">EVOLVE</span></div>
+  <div class="sub">SISTEMA DE ITERACIÓN CON MEMORIA // APRENDE DE TUS RESULTADOS // OFFLINE</div>
+</header>
+
+<div class="stage">
+  <div class="panel left">
+
+    <div class="section-label ok">01 — Prompt que usaste</div>
+    <textarea id="inputPrompt" placeholder="Pega aquí el prompt que enviaste a Midjourney..."></textarea>
+
+    <div class="section-label warn">02 — ¿Qué pasó? (Feedback)</div>
+    <div class="chip-group" id="issueChips">
+      <button class="chip warn" data-issue="hands">Manos deformes</button>
+      <button class="chip warn" data-issue="face">Rosto mal</button>
+      <button class="chip warn" data-issue="anatomy">Anatomía rota</button>
+      <button class="chip warn" data-issue="lighting">Luz no funcionó</button>
+      <button class="chip warn" data-issue="pose">Pose no salió</button>
+      <button class="chip warn" data-issue="style">Estilo drifted</button>
+      <button class="chip warn" data-issue="quality">Calidad baja</button>
+      <button class="chip warn" data-issue="other">Otro (describe)</button>
+    </div>
+    <textarea id="feedbackText" placeholder="Describe qué salió mal, qué querías que pasara, qué cambiarías..." style="margin-top:10px; min-height:60px;"></textarea>
+
+    <div class="section-label">03 — ¿Funcionó algo?</div>
+    <div class="chip-group" id="goodChips">
+      <button class="chip ok" data-good="physique">Físico salió bien</button>
+      <button class="chip ok" data-good="pose">Pose correcta</button>
+      <button class="chip ok" data-good="light">Luz funcionó</button>
+      <button class="chip ok" data-good="comp">Composición OK</button>
+      <button class="chip ok" data-good="style">Estilo perfecto</button>
+    </div>
+
+    <div class="section-label">04 — Corrección aplicada (opcional)</div>
+    <textarea id="correctionText" placeholder="Si ya corregiste el prompt, pega la versión corregida aquí..."></textarea>
+
+    <button class="compile-btn" id="recordBtn">▸ Registrar iteración</button>
+
+    <div class="section-label ok" style="margin-top:32px;">Memoria activa</div>
+    <div class="stats-bar" id="statsBar">
+      <div class="stat">Entradas: <b id="statCount">0</b></div>
+      <div class="stat">Correcciones: <b id="statCorrections">0</b></div>
+      <div class="stat">Patrones: <b id="statPatterns">0</b></div>
+    </div>
+
+    <button class="compile-btn" id="exportBtn" style="margin-top:10px; background:var(--bg-panel); color:var(--text); border:1px solid var(--line);">Exportar memoria (JSON)</button>
+    <button class="compile-btn" id="importBtn" style="margin-top:8px; background:var(--bg-panel); color:var(--text); border:1px solid var(--line);">Importar memoria (JSON)</button>
+    <input type="file" id="importFile" accept=".json" style="display:none;">
+
+  </div>
+
+  <div class="panel right">
+    <div class="out-title">Historial de iteraciones</div>
+    <div id="outputArea">
+      <div class="empty-state">&gt; sin memoria aún<span class="blink">_</span><br><br>
+        Cada vez que generás en Midjourney y algo sale mal (o bien), registralo aquí.<br>
+        EVOLVE aprende patrones y sugiere correcciones automáticas en futuros prompts.
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>MJ-CODEX EVOLVE · módulo de memoria · aprende de resultados · 100% offline · sin servidor</footer>
+
+<script>
+(function(){
+  // ===== STORAGE =====
+  const STORAGE_KEY = 'mjcodex_evolve_memory';
+  let memory = [];
+
+  function loadMemory(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(raw) memory = JSON.parse(raw);
+    }catch(e){ memory = []; }
+    render();
+  }
+  function saveMemory(){
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(memory));
+    updateStats();
+  }
+
+  // ===== STATE =====
+  const state = { issues: new Set(), good: new Set() };
+
+  function bindChips(groupId, stateKey){
+    document.getElementById(groupId).querySelectorAll('.chip').forEach(chip=>{
+      chip.addEventListener('click', ()=>{
+        const val = chip.dataset[stateKey==='issues'?'issue':'good'];
+        if(state[stateKey].has(val)){ state[stateKey].delete(val); chip.classList.remove('active'); }
+        else { state[stateKey].add(val); chip.classList.add('active'); }
+      });
+    });
+  }
+  bindChips('issueChips','issues');
+  bindChips('goodChips','good');
+
+  // ===== PATTERN ENGINE =====
+  // Detecta patrones en la memoria y sugiere correcciones
+  function analyzePatterns(){
+    if(memory.length < 2) return [];
+    const patterns = [];
+
+    // Patrón: manos deformes recurrentes
+    const handIssues = memory.filter(m => m.issues.includes('hands'));
+    if(handIssues.length >= 2){
+      patterns.push({
+        type:'recurring',
+        issue:'hands',
+        count:handIssues.length,
+        suggestion:'Añadir "perfect hands, detailed fingers" al inicio del prompt, o usar --no deformed hands,extra fingers'
+      });
+    }
+
+    // Patrón: anatomía rota
+    const anatomyIssues = memory.filter(m => m.issues.includes('anatomy'));
+    if(anatomyIssues.length >= 2){
+      patterns.push({
+        type:'recurring',
+        issue:'anatomy',
+        count:anatomyIssues.length,
+        suggestion:'Reducir --chaos y --weird. Añadir "correct anatomy, proportional limbs" al sujeto.'
+      });
+    }
+
+    // Patrón: luz no funcionó
+    const lightIssues = memory.filter(m => m.issues.includes('lighting'));
+    if(lightIssues.length >= 2){
+      patterns.push({
+        type:'recurring',
+        issue:'lighting',
+        count:lightIssues.length,
+        suggestion:'Front-load la descripción de luz (posición 20-50). Usar anclas específicas: "rim light from upper left" en vez de "dramatic lighting".'
+      });
+    }
+
+    // Patrón: estilo drifted
+    const styleIssues = memory.filter(m => m.issues.includes('style'));
+    if(styleIssues.length >= 2){
+      patterns.push({
+        type:'recurring',
+        issue:'style',
+        count:styleIssues.length,
+        suggestion:'Aumentar --style raw. Reducir --stylize. Añadir --sref con referencia visual si es posible.'
+      });
+    }
+
+    // Patrón: correcciones que funcionaron
+    const corrected = memory.filter(m => m.correction && m.correction.trim());
+    if(corrected.length >= 2){
+      patterns.push({
+        type:'success',
+        issue:'corrections',
+        count:corrected.length,
+        suggestion:`${corrected.length} correcciones registradas. El sistema está aprendiendo qué ajustes funcionan para tus prompts.`
+      });
+    }
+
+    return patterns;
+  }
+
+  // ===== RENDER =====
+  function render(){
+    const out = document.getElementById('outputArea');
+    if(memory.length === 0){
+      out.innerHTML = `<div class="empty-state">&gt; sin memoria aún<span class="blink">_</span><br><br>
+        Cada vez que generás en Midjourney y algo sale mal (o bien), registralo aquí.<br>
+        EVOLVE aprende patrones y sugiere correcciones automáticas en futuros prompts.
+      </div>`;
+      updateStats();
+      return;
+    }
+
+    let html = '';
+
+    // Mostrar patrones detectados
+    const patterns = analyzePatterns();
+    if(patterns.length > 0){
+      html += `<div class="section-label ok">Patrones detectados</div>`;
+      patterns.forEach(p => {
+        html += `<div class="correction-block">
+          <div class="correction-title">🔍 ${p.type==='recurring'?'Problema recurrente':'Éxito detectado'}: ${p.issue} (${p.count} veces)</div>
+          <div class="correction-text">${p.suggestion}</div>
+        </div>`;
+      });
+    }
+
+    // Mostrar historial
+    html += `<div class="section-label" style="margin-top:24px;">Historial (${memory.length})</div>`;
+    [...memory].reverse().forEach((entry, idx) => {
+      const realIdx = memory.length - 1 - idx;
+      html += `<div class="memory-block">
+        <div class="memory-header">
+          <div class="memory-title">#${realIdx + 1}</div>
+          <div class="memory-date">${new Date(entry.date).toLocaleString()}</div>
+        </div>
+        <div class="memory-prompt">${escapeHtml(entry.prompt.substring(0, 200))}${entry.prompt.length > 200 ? '...' : ''}</div>
+        <div class="memory-tags">
+          ${entry.issues.map(i=>`<span class="memory-tag accent">⚠ ${i}</span>`).join('')}
+          ${entry.good.map(g=>`<span class="memory-tag ok">✓ ${g}</span>`).join('')}
+        </div>
+        ${entry.feedback ? `<div class="memory-feedback">${escapeHtml(entry.feedback)}</div>` : ''}
+        ${entry.correction ? `<div class="correction-block"><div class="correction-title">Corrección aplicada</div><div class="correction-text">${escapeHtml(entry.correction)}</div></div>` : ''}
+        <div class="memory-actions">
+          <button class="memory-btn" onclick="loadEntry(${realIdx})">Cargar</button>
+          <button class="memory-btn" onclick="deleteEntry(${realIdx})">Eliminar</button>
+        </div>
+      </div>`;
+    });
+
+    out.innerHTML = html;
+    updateStats();
+  }
+
+  function escapeHtml(text){
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+
+  function updateStats(){
+    document.getElementById('statCount').textContent = memory.length;
+    document.getElementById('statCorrections').textContent = memory.filter(m => m.correction).length;
+    document.getElementById('statPatterns').textContent = analyzePatterns().length;
+  }
+
+  // ===== ACTIONS =====
+  window.loadEntry = function(idx){
+    const entry = memory[idx];
+    document.getElementById('inputPrompt').value = entry.prompt;
+    document.getElementById('feedbackText').value = entry.feedback || '';
+    document.getElementById('correctionText').value = entry.correction || '';
+    // Reset chips
+    state.issues.clear(); state.good.clear();
+    document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+    entry.issues.forEach(i => {
+      const chip = document.querySelector(`[data-issue="${i}"]`);
+      if(chip){ chip.classList.add('active'); state.issues.add(i); }
+    });
+    entry.good.forEach(g => {
+      const chip = document.querySelector(`[data-good="${g}"]`);
+      if(chip){ chip.classList.add('active'); state.good.add(g); }
+    });
+  };
+
+  window.deleteEntry = function(idx){
+    if(confirm('¿Eliminar esta entrada?')){
+      memory.splice(idx, 1);
+      saveMemory();
+      render();
+    }
+  };
+
+  // ===== RECORD =====
+  document.getElementById('recordBtn').addEventListener('click', ()=>{
+    const prompt = document.getElementById('inputPrompt').value.trim();
+    if(!prompt){ alert('Pegá el prompt que usaste'); return; }
+
+    const entry = {
+      date: Date.now(),
+      prompt: prompt,
+      issues: Array.from(state.issues),
+      good: Array.from(state.good),
+      feedback: document.getElementById('feedbackText').value.trim(),
+      correction: document.getElementById('correctionText').value.trim()
+    };
+
+    memory.push(entry);
+    saveMemory();
+
+    // Reset form
+    document.getElementById('inputPrompt').value = '';
+    document.getElementById('feedbackText').value = '';
+    document.getElementById('correctionText').value = '';
+    state.issues.clear(); state.good.clear();
+    document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+
+    render();
+  });
+
+  // ===== EXPORT / IMPORT =====
+  document.getElementById('exportBtn').addEventListener('click', ()=>{
+    const blob = new Blob([JSON.stringify(memory, null, 2)], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `mjcodex_evolve_${new Date().toISOString().slice(0,10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  document.getElementById('importBtn').addEventListener('click', ()=>{
+    document.getElementById('importFile').click();
+  });
+
+  document.getElementById('importFile').addEventListener('change', (e)=>{
+    const file = e.target.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev)=>{
+      try{
+        const imported = JSON.parse(ev.target.result);
+        if(Array.isArray(imported)){
+          memory = imported;
+          saveMemory();
+          render();
+          alert(`Importados ${imported.length} registros`);
+        } else {
+          alert('Archivo inválido: debe ser un array JSON');
+        }
+      }catch(err){ alert('Error al importar: ' + err.message); }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  });
+
+  // ===== INIT =====
+  loadMemory();
+})();
+</script>
+
+</body>
+</html>

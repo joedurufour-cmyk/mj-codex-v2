@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MJ-CODEX LENS — Análisis Inverso de Imagen</title>
+<meta name="theme-color" content="#0B0E12">
+<style>
+  :root{
+    --bg:#0B0E12; --bg-panel:#0F1318; --bg-card:#12171D;
+    --text:#E8E6DF; --text-dim:#7C8591; --accent:#FF4D2E;
+    --line:#3A4048; --ok:#5BD9A8; --seed:#4DD2E8; --cam:#9D7AFF;
+    --track-subject:#5B8CFF; --track-style:#FF4D2E; --track-light:#F2B84B;
+    --track-comp:#5BD9A8; --track-param:#B98CFF;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{ background:var(--bg); color:var(--text); font-family:'Inter',sans-serif; min-height:100%; }
+  body{ display:flex; flex-direction:column; min-height:100vh; }
+  .mono{ font-family:'JetBrains Mono','Courier New',monospace; }
+
+  header{ padding:18px 24px; border-bottom:1px solid var(--line); }
+  header .brand{ font-family:'JetBrains Mono',monospace; font-size:15px; letter-spacing:0.5px; }
+  header .brand .v{ color:var(--accent); }
+  header .sub{ color:var(--text-dim); font-size:11px; font-family:'JetBrains Mono',monospace; margin-top:3px; }
+
+  .stage{ flex:1; display:grid; grid-template-columns:1fr 1fr; min-height:0; }
+  @media (max-width:900px){ .stage{ grid-template-columns:1fr; } }
+  .panel{ padding:22px 24px 40px; overflow-y:auto; }
+  .panel.left{ border-right:1px solid var(--line); }
+
+  .section-label{
+    font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:1.5px;
+    text-transform:uppercase; color:var(--text-dim); margin:24px 0 10px;
+    display:flex; align-items:center; gap:8px;
+  }
+  .section-label:first-of-type{ margin-top:0; }
+  .section-label::after{ content:''; flex:1; height:1px; background:var(--line); }
+  .section-label.cam{ color:var(--cam); }
+
+  .drop-zone{
+    border:2px dashed var(--line); border-radius:6px; padding:40px 20px;
+    text-align:center; cursor:pointer; transition:all .2s;
+    background:var(--bg-panel);
+  }
+  .drop-zone:hover, .drop-zone.dragover{ border-color:var(--accent); background:rgba(255,77,46,0.05); }
+  .drop-zone-text{ font-family:'JetBrains Mono',monospace; font-size:13px; color:var(--text-dim); }
+  .drop-zone-hint{ font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--text-dim); margin-top:8px; }
+
+  #imagePreview{ max-width:100%; max-height:300px; border-radius:4px; margin-top:16px; display:none; }
+
+  textarea, input[type=text], select{
+    width:100%; background:var(--bg-panel); border:1px solid var(--line); color:var(--text);
+    font-family:'JetBrains Mono',monospace; font-size:13px; padding:11px; border-radius:4px;
+  }
+  textarea{ min-height:70px; resize:vertical; line-height:1.5; }
+  textarea:focus, input:focus, select:focus{ outline:none; border-color:var(--accent); }
+
+  .chip-group{ display:flex; flex-wrap:wrap; gap:8px; }
+  .chip{
+    font-family:'JetBrains Mono',monospace; font-size:12px; padding:7px 12px;
+    border:1px solid var(--line); border-radius:3px; background:transparent;
+    color:var(--text-dim); cursor:pointer; user-select:none; transition:all .15s;
+  }
+  .chip:hover{ border-color:var(--text-dim); color:var(--text); }
+  .chip.active{ border-color:var(--accent); color:var(--accent); background:rgba(255,77,46,0.08); }
+  .chip.cam.active{ border-color:var(--cam); color:var(--cam); background:rgba(157,122,255,0.08); }
+
+  .compile-btn{
+    margin-top:24px; width:100%; background:var(--accent); color:#0B0E12; border:none;
+    font-family:'JetBrains Mono',monospace; font-size:13px; letter-spacing:1px; text-transform:uppercase;
+    padding:14px; border-radius:4px; cursor:pointer; font-weight:600; transition:filter .15s;
+  }
+  .compile-btn:hover{ filter:brightness(1.1); }
+  .compile-btn:disabled{ opacity:0.4; cursor:not-allowed; }
+
+  .out-title{ font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:1.5px; text-transform:uppercase; color:var(--text-dim); margin-bottom:14px; }
+
+  .track-block{
+    background:var(--bg-panel); border:1px solid var(--line); border-left:3px solid var(--line);
+    border-radius:3px; padding:12px 14px; margin-bottom:8px; opacity:0; transform:translateX(-6px);
+    transition:opacity .35s ease, transform .35s ease;
+  }
+  .track-block.show{ opacity:1; transform:translateX(0); }
+  .track-block .track-tag{
+    font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:1px; text-transform:uppercase; margin-bottom:5px; display:block;
+  }
+  .track-block .track-content{
+    font-family:'JetBrains Mono',monospace; font-size:13px; color:var(--text); line-height:1.45;
+  }
+  .track-block.t-subject{ border-left-color:var(--track-subject); }
+  .track-block.t-subject .track-tag{ color:var(--track-subject); }
+  .track-block.t-style{ border-left-color:var(--track-style); }
+  .track-block.t-style .track-tag{ color:var(--track-style); }
+  .track-block.t-light{ border-left-color:var(--track-light); }
+  .track-block.t-light .track-tag{ color:var(--track-light); }
+  .track-block.t-comp{ border-left-color:var(--track-comp); }
+  .track-block.t-comp .track-tag{ color:var(--track-comp); }
+  .track-block.t-param{ border-left-color:var(--track-param); }
+  .track-block.t-param .track-tag{ color:var(--track-param); }
+  .track-block.t-cam{ border-left-color:var(--cam); }
+  .track-block.t-cam .track-tag{ color:var(--cam); }
+
+  .final-prompt{
+    margin-top:20px; background:#000; border:1px solid var(--accent); border-radius:4px;
+    padding:16px; font-family:'JetBrains Mono',monospace; font-size:13px; line-height:1.6;
+    color:var(--text); word-break:break-word;
+  }
+  .final-prompt .tag-imagine{ color:var(--accent); font-weight:600; }
+
+  .copy-btn{
+    font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--text-dim);
+    background:transparent; border:1px solid var(--line); padding:6px 10px;
+    border-radius:3px; cursor:pointer; transition:all .15s;
+  }
+  .copy-btn:hover{ color:var(--text); border-color:var(--text-dim); }
+  .copy-btn.copied{ color:var(--ok); border-color:var(--ok); }
+
+  .hint{ font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--text-dim); margin-top:6px; line-height:1.5; }
+
+  .empty-state{ color:var(--text-dim); font-family:'JetBrains Mono',monospace; font-size:13px; line-height:1.7; padding:30px 0; }
+  .empty-state .blink{ animation:blink 1.1s steps(2) infinite; }
+  @keyframes blink{ 50%{ opacity:0; } }
+
+  footer{ border-top:1px solid var(--line); padding:12px 24px; font-family:'JetBrains Mono',monospace; font-size:10.5px; color:var(--text-dim); text-align:center; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">MJ<span class="v">·</span>CODEX <span class="v">LENS</span></div>
+  <div class="sub">ANÁLISIS INVERSO // IMAGEN → PROMPT // DETECCIÓN DE COMPONENTES VISUALES</div>
+</header>
+
+<div class="stage">
+  <div class="panel left">
+
+    <div class="section-label cam">01 — Imagen de referencia</div>
+    <div class="drop-zone" id="dropZone">
+      <div class="drop-zone-text">📷 Arrastrá una imagen o hacé click para seleccionar</div>
+      <div class="drop-zone-hint">JPG, PNG, WEBP. Todo el procesamiento es local.</div>
+    </div>
+    <input type="file" id="fileInput" accept="image/*" style="display:none;">
+    <img id="imagePreview" alt="Preview">
+
+    <div class="section-label">02 — ¿Qué detectaste? (Manual)</div>
+    <div class="hint">LENS no puede "ver" la imagen. Vos sí. Contestá lo que ves y LENS compila el prompt técnico.</div>
+
+    <div class="section-label" style="color:var(--track-subject);">Sujeto</div>
+    <textarea id="subjectInput" placeholder="¿Quién o qué es el sujeto? Ej: mujer joven, cyborg, paisaje montañoso..."></textarea>
+
+    <div class="section-label" style="color:var(--track-comp);">Pose / Acción</div>
+    <textarea id="poseInput" placeholder="¿Qué está haciendo? Ej: de pie mirando a cámara, corriendo, sentado de perfil..."></textarea>
+
+    <div class="section-label" style="color:var(--track-light);">Iluminación</div>
+    <div class="chip-group" id="lightChips">
+      <button class="chip" data-light="soft">Suave/difusa</button>
+      <button class="chip" data-light="hard">Dura/directa</button>
+      <button class="chip" data-light="rim">Rim/backlight</button>
+      <button class="chip" data-light="chiaroscuro">Chiaroscuro</button>
+      <button class="chip" data-light="neon">Neón</button>
+      <button class="chip" data-light="golden">Golden hour</button>
+      <button class="chip" data-light="volumetric">Volumétrica</button>
+      <button class="chip" data-light="noir">Noir</button>
+    </div>
+
+    <div class="section-label cam">03 — Cámara / Óptica (inferido)</div>
+    <div class="chip-group" id="camChips">
+      <button class="chip cam" data-cam="wide">Gran angular (24-35mm)</button>
+      <button class="chip cam" data-cam="normal">Normal (50mm)</button>
+      <button class="chip cam" data-cam="portrait">Retrato (85-135mm)</button>
+      <button class="chip cam" data-cam="tele">Tele (200mm+)</button>
+      <button class="chip cam" data-cam="macro">Macro</button>
+    </div>
+    <div class="hint">¿Qué tan comprimido está el fondo? ¿Cuánto bokeh hay?</div>
+
+    <div class="section-label">04 — Estilo / Render</div>
+    <div class="chip-group" id="styleChips">
+      <button class="chip" data-style="foto">Fotorrealista</button>
+      <button class="chip" data-style="cinema">Cinematográfico</button>
+      <button class="chip" data-style="anime">Anime</button>
+      <button class="chip" data-style="comic">Comic</button>
+      <button class="chip" data-style="painterly">Pintura</button>
+      <button class="chip" data-style="vintage">Vintage/film</button>
+    </div>
+
+    <div class="section-label">05 — Notas adicionales</div>
+    <textarea id="notesInput" placeholder="Colores dominantes, atmósfera, texturas, cualquier detalle que notes..."></textarea>
+
+    <button class="compile-btn" id="compileBtn">▸ Compilar prompt inverso</button>
+
+  </div>
+
+  <div class="panel right">
+    <div class="out-title">Prompt compilado</div>
+    <div id="outputArea">
+      <div class="empty-state">&gt; esperando imagen<span class="blink">_</span><br><br>
+        Subí una imagen de referencia. LENS no puede verla, pero te guía para que describas lo que ves.<br>
+        Basado en tus respuestas, compila un prompt técnico siguiendo la jerarquía A→G.
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>MJ-CODEX LENS · análisis inverso · imagen → prompt · 100% offline · sin servidor</footer>
+
+<script>
+(function(){
+  // ===== IMAGE HANDLING =====
+  const dropZone = document.getElementById('dropZone');
+  const fileInput = document.getElementById('fileInput');
+  const imagePreview = document.getElementById('imagePreview');
+
+  dropZone.addEventListener('click', ()=> fileInput.click());
+  dropZone.addEventListener('dragover', (e)=>{ e.preventDefault(); dropZone.classList.add('dragover'); });
+  dropZone.addEventListener('dragleave', ()=> dropZone.classList.remove('dragover') );
+  dropZone.addEventListener('drop', (e)=>{
+    e.preventDefault(); dropZone.classList.remove('dragover');
+    const files = e.dataTransfer.files;
+    if(files.length) handleFile(files[0]);
+  });
+  fileInput.addEventListener('change', (e)=>{
+    if(e.target.files.length) handleFile(e.target.files[0]);
+  });
+
+  function handleFile(file){
+    if(!file.type.startsWith('image/')){ alert('Solo imágenes'); return; }
+    const reader = new FileReader();
+    reader.onload = (e)=>{
+      imagePreview.src = e.target.result;
+      imagePreview.style.display = 'block';
+      dropZone.style.display = 'none';
+    };
+    reader.readAsDataURL(file);
+  }
+
+  // ===== CHIPS =====
+  const state = { light: null, cam: null, style: null };
+
+  function singleChip(groupId, stateKey){
+    document.getElementById(groupId).querySelectorAll('.chip').forEach(chip=>{
+      chip.addEventListener('click', ()=>{
+        const val = chip.dataset[stateKey==='light'?'light':stateKey==='cam'?'cam':'style'];
+        if(state[stateKey] === val){ state[stateKey] = null; chip.classList.remove('active'); }
+        else {
+          document.getElementById(groupId).querySelectorAll('.chip').forEach(c=>c.classList.remove('active'));
+          state[stateKey] = val; chip.classList.add('active');
+        }
+      });
+    });
+  }
+  singleChip('lightChips','light');
+  singleChip('camChips','cam');
+  singleChip('styleChips','style');
+
+  // ===== KB DE COMPILACIÓN =====
+  const LIGHT_KB = {
+    soft: 'soft diffused lighting, even skin illumination, beauty dish quality',
+    hard: 'hard directional lighting, sharp shadows, high contrast',
+    rim: 'rim light from behind, clean silhouette delineation, edge glow',
+    chiaroscuro: 'dramatic chiaroscuro lighting, deep shadows, single key light source',
+    neon: 'neon rim lighting, magenta and cyan color cast, wet reflections',
+    golden: 'golden hour backlighting, warm rim light, long shadows',
+    volumetric: 'volumetric light beams through atmospheric haze, god rays',
+    noir: 'low-key noir lighting, hard shadows, single street-light source'
+  };
+
+  const CAM_KB = {
+    wide: { lens: '24mm wide lens', desc: 'environmental framing, expansive depth' },
+    normal: { lens: '50mm normal lens', desc: 'zero distortion, geometric fidelity' },
+    portrait: { lens: '85mm portrait lens', desc: 'compression, creamy bokeh, flattering flattening' },
+    tele: { lens: '200mm telephoto lens', desc: 'extreme compression, shallow depth of field' },
+    macro: { lens: 'macro lens', desc: 'fine surface detail, shallow depth of field' }
+  };
+
+  const STYLE_KB = {
+    foto: { kw: 'photorealistic, hyperrealistic detail, natural skin texture, 8k detail', params: '--ar 4:5 --style raw --stylize 100 --hd' },
+    cinema: { kw: 'cinematic still, film grain, color graded, dramatic film lighting, photorealistic', params: '--ar 2.39:1 --style raw --stylize 350 --hd' },
+    anime: { kw: 'anime style, cel-shaded, clean line art, vibrant anime aesthetic', params: '--ar 2:3 --style raw --stylize 200 --hd' },
+    comic: { kw: 'comic book art style, bold ink outlines, halftone shading, graphic novel illustration', params: '--ar 4:5 --style raw --stylize 250 --hd' },
+    painterly: { kw: 'oil painting style, visible brushstrokes, rich impasto texture, classical composition', params: '--ar 4:5 --style raw --stylize 400 --hd' },
+    vintage: { kw: 'vintage film photography, grainy, muted colors, analog aesthetic, Kodak Portra 400', params: '--ar 3:2 --style raw --stylize 80 --hd' }
+  };
+
+  // ===== COMPILACIÓN =====
+  document.getElementById('compileBtn').addEventListener('click', ()=>{
+    const subject = document.getElementById('subjectInput').value.trim();
+    const pose = document.getElementById('poseInput').value.trim();
+    const notes = document.getElementById('notesInput').value.trim();
+
+    if(!subject && !pose){ alert('Describí al menos el sujeto o la pose'); return; }
+
+    const out = document.getElementById('outputArea');
+    out.innerHTML = '';
+
+    const blocks = [];
+
+    // A — Sujeto
+    let a = subject || 'a figure';
+    if(pose) a += `, ${pose}`;
+    blocks.push({ cls:'t-subject', tag:'A — SUJETO', content: a });
+
+    // B — Atmósfera (notas o default)
+    let b = notes || 'atmospheric scene';
+    // Anti-volcán: si no hay partículas, añadir
+    if(!/vapor|dust|fog|mist|haze|smoke|particles/i.test(b)){
+      b += ', subtle atmospheric haze';
+    }
+    blocks.push({ cls:'t-style', tag:'B — ATMÓSFERA', content: b });
+
+    // C — Óptica
+    let c = '';
+    if(state.cam){
+      const cam = CAM_KB[state.cam];
+      c = `${cam.lens}, ${cam.desc}`;
+      blocks.push({ cls:'t-cam', tag:'C — ÓPTICA', content: c });
+    }
+
+    // D — Iluminación
+    let d = '';
+    if(state.light){
+      d = LIGHT_KB[state.light];
+      blocks.push({ cls:'t-light', tag:'D — ILUMINACIÓN', content: d });
+    }
+
+    // E — Estilo / Química
+    let e = '';
+    let params = '--ar 16:9 --v 8.1 --style raw';
+    if(state.style){
+      const style = STYLE_KB[state.style];
+      e = style.kw;
+      params = style.params + ' --v 8.1';
+      blocks.push({ cls:'t-comp', tag:'E — ESTILO / RENDER', content: e });
+    }
+
+    // F — Parámetros
+    blocks.push({ cls:'t-param', tag:'F — PARÁMETROS', content: params });
+
+    // Render blocks con animación
+    blocks.forEach((b, i)=>{
+      const div = document.createElement('div');
+      div.className = `track-block ${b.cls}`;
+      div.innerHTML = `<span class="track-tag">${b.tag}</span><span class="track-content">${b.content}</span>`;
+      out.appendChild(div);
+      setTimeout(()=> div.classList.add('show'), i * 90);
+    });
+
+    // Prompt final
+    const parts = [a, b];
+    if(c) parts.push(c);
+    if(d) parts.push(d);
+    if(e) parts.push(e);
+    const promptText = parts.join(', ');
+
+    setTimeout(()=>{
+      const finalBox = document.createElement('div');
+      finalBox.className = 'final-prompt';
+      finalBox.innerHTML = `<span class="tag-imagine">/imagine prompt:</span> ${promptText} ${params}`;
+      out.appendChild(finalBox);
+
+      // Copy buttons
+      const btnBox = document.createElement('div');
+      btnBox.style.cssText = 'display:flex; gap:8px; margin-top:12px;';
+      btnBox.innerHTML = `
+        <button class="copy-btn" id="copyFull">Copiar /imagine</button>
+        <button class="copy-btn" id="copyRaw">Copiar sin /imagine</button>
+      `;
+      out.appendChild(btnBox);
+
+      document.getElementById('copyFull').addEventListener('click', function(){
+        copyText('/imagine prompt: ' + promptText + ' ' + params);
+        this.textContent = 'Copiado ✓'; this.classList.add('copied');
+        setTimeout(()=>{ this.textContent='Copiar /imagine'; this.classList.remove('copied'); }, 1500);
+      });
+      document.getElementById('copyRaw').addEventListener('click', function(){
+        copyText(promptText + ' ' + params);
+        this.textContent = 'Copiado ✓'; this.classList.add('copied');
+        setTimeout(()=>{ this.textContent='Copiar sin /imagine'; this.classList.remove('copied'); }, 1500);
+      });
+    }, blocks.length * 90 + 150);
+  });
+
+  function copyText(t){
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      return navigator.clipboard.writeText(t).catch(()=>fallback(t));
+    }
+    return fallback(t);
+  }
+  function fallback(t){
+    const ta = document.createElement('textarea'); ta.value = t;
+    document.body.appendChild(ta); ta.select();
+    try{ document.execCommand('copy'); }catch(e){}
+    document.body.removeChild(ta);
+  }
+})();
+</script>
+
+</body>
+</html>

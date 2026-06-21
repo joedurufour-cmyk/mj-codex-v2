@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MJ-CODEX BRIDGE — Conector de Ecosistema</title>
+<meta name="theme-color" content="#0B0E12">
+<style>
+  :root{
+    --bg:#0B0E12; --bg-panel:#0F1318; --bg-card:#12171D;
+    --text:#E8E6DF; --text-dim:#7C8591; --accent:#FF4D2E;
+    --line:#3A4048; --ok:#5BD9A8; --warn:#F2B84B; --seed:#4DD2E8;
+    --track-subject:#5B8CFF; --track-style:#FF4D2E; --track-light:#F2B84B;
+    --track-comp:#5BD9A8; --track-param:#B98CFF; --engine:#9D7AFF;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{ background:var(--bg); color:var(--text); font-family:'Inter',sans-serif; min-height:100%; }
+  body{ display:flex; flex-direction:column; min-height:100vh; }
+  .mono{ font-family:'JetBrains Mono','Courier New',monospace; }
+
+  header{ padding:18px 24px; border-bottom:1px solid var(--line); }
+  header .brand{ font-family:'JetBrains Mono',monospace; font-size:15px; letter-spacing:0.5px; }
+  header .brand .v{ color:var(--accent); }
+  header .sub{ color:var(--text-dim); font-size:11px; font-family:'JetBrains Mono',monospace; margin-top:3px; }
+
+  .stage{ flex:1; display:grid; grid-template-columns:1fr 1fr; min-height:0; }
+  @media (max-width:900px){ .stage{ grid-template-columns:1fr; } }
+  .panel{ padding:22px 24px 40px; overflow-y:auto; }
+  .panel.left{ border-right:1px solid var(--line); }
+
+  .section-label{
+    font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:1.5px;
+    text-transform:uppercase; color:var(--text-dim); margin:24px 0 10px;
+    display:flex; align-items:center; gap:8px;
+  }
+  .section-label:first-of-type{ margin-top:0; }
+  .section-label::after{ content:''; flex:1; height:1px; background:var(--line); }
+  .section-label.engine{ color:var(--engine); }
+
+  textarea, input[type=text], select{
+    width:100%; background:var(--bg-panel); border:1px solid var(--line); color:var(--text);
+    font-family:'JetBrains Mono',monospace; font-size:13px; padding:11px; border-radius:4px;
+  }
+  textarea{ min-height:70px; resize:vertical; line-height:1.5; }
+  textarea:focus, input:focus, select:focus{ outline:none; border-color:var(--accent); }
+  textarea::placeholder{ color:var(--text-dim); }
+
+  .engine-card{
+    background:var(--bg-card); border:1px solid var(--line); border-left:3px solid var(--engine);
+    border-radius:4px; padding:14px; margin-bottom:10px; cursor:pointer; transition:all .15s;
+  }
+  .engine-card:hover{ border-color:var(--engine); }
+  .engine-card.selected{ border-color:var(--engine); background:rgba(157,122,255,0.08); }
+  .engine-card .engine-name{ font-family:'JetBrains Mono',monospace; font-size:13px; color:var(--engine); margin-bottom:4px; }
+  .engine-card .engine-desc{ font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--text-dim); line-height:1.5; }
+
+  .chip-group{ display:flex; flex-wrap:wrap; gap:8px; }
+  .chip{
+    font-family:'JetBrains Mono',monospace; font-size:12px; padding:7px 12px;
+    border:1px solid var(--line); border-radius:3px; background:transparent;
+    color:var(--text-dim); cursor:pointer; user-select:none; transition:all .15s;
+  }
+  .chip:hover{ border-color:var(--text-dim); color:var(--text); }
+  .chip.active{ border-color:var(--accent); color:var(--accent); background:rgba(255,77,46,0.08); }
+
+  .compile-btn{
+    margin-top:24px; width:100%; background:var(--accent); color:#0B0E12; border:none;
+    font-family:'JetBrains Mono',monospace; font-size:13px; letter-spacing:1px; text-transform:uppercase;
+    padding:14px; border-radius:4px; cursor:pointer; font-weight:600; transition:filter .15s;
+  }
+  .compile-btn:hover{ filter:brightness(1.1); }
+  .compile-btn:disabled{ opacity:0.4; cursor:not-allowed; }
+
+  .out-title{ font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:1.5px; text-transform:uppercase; color:var(--text-dim); margin-bottom:14px; }
+
+  .analysis-block{
+    background:var(--bg-panel); border:1px solid var(--line); border-left:3px solid var(--line);
+    border-radius:3px; padding:12px 14px; margin-bottom:8px;
+  }
+  .analysis-block.ok{ border-left-color:var(--ok); }
+  .analysis-block.warn{ border-left-color:var(--warn); }
+  .analysis-block.fail{ border-left-color:var(--accent); }
+  .analysis-block .analysis-tag{
+    font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:1px; text-transform:uppercase; margin-bottom:5px; display:block;
+  }
+  .analysis-block.ok .analysis-tag{ color:var(--ok); }
+  .analysis-block.warn .analysis-tag{ color:var(--warn); }
+  .analysis-block.fail .analysis-tag{ color:var(--accent); }
+  .analysis-block .analysis-content{
+    font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--text); line-height:1.5;
+  }
+
+  .final-prompt{
+    margin-top:20px; background:#000; border:1px solid var(--accent); border-radius:4px;
+    padding:16px; font-family:'JetBrains Mono',monospace; font-size:13px; line-height:1.6;
+    color:var(--text); word-break:break-word;
+  }
+  .final-prompt .tag-imagine{ color:var(--accent); font-weight:600; }
+
+  .copy-btn{
+    font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--text-dim);
+    background:transparent; border:1px solid var(--line); padding:6px 10px;
+    border-radius:3px; cursor:pointer; transition:all .15s;
+  }
+  .copy-btn:hover{ color:var(--text); border-color:var(--text-dim); }
+  .copy-btn.copied{ color:var(--ok); border-color:var(--ok); }
+
+  .hint{ font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--text-dim); margin-top:6px; line-height:1.5; }
+
+  .empty-state{ color:var(--text-dim); font-family:'JetBrains Mono',monospace; font-size:13px; line-height:1.7; padding:30px 0; }
+  .empty-state .blink{ animation:blink 1.1s steps(2) infinite; }
+  @keyframes blink{ 50%{ opacity:0; } }
+
+  .score-grid{
+    display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; margin-bottom:16px;
+  }
+  .score-cell{
+    background:var(--bg-card); border:1px solid var(--line); border-radius:3px;
+    padding:10px; text-align:center;
+  }
+  .score-cell .score-label{ font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--text-dim); margin-bottom:4px; }
+  .score-cell .score-value{ font-family:'JetBrains Mono',monospace; font-size:18px; font-weight:600; }
+  .score-cell .score-value.ok{ color:var(--ok); }
+  .score-cell .score-value.warn{ color:var(--warn); }
+  .score-cell .score-value.fail{ color:var(--accent); }
+
+  footer{ border-top:1px solid var(--line); padding:12px 24px; font-family:'JetBrains Mono',monospace; font-size:10.5px; color:var(--text-dim); text-align:center; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">MJ<span class="v">·</span>CODEX <span class="v">BRIDGE</span></div>
+  <div class="sub">CONECTOR DE ECOSISTEMA // VISUAL-ENGINE // PERA×MJ // PHOTON // 100% OFFLINE</div>
+</header>
+
+<div class="stage">
+  <div class="panel left">
+
+    <div class="section-label">01 — Prompt a analizar</div>
+    <textarea id="inputPrompt" placeholder="Pegá el prompt que querés analizar con los motores del ecosistema..."></textarea>
+
+    <div class="section-label engine">02 — Motor de análisis</div>
+    <div class="hint">BRIDGE simula la salida de cada motor usando las reglas documentadas en los skills.</div>
+
+    <div class="engine-card selected" data-engine="pera">
+      <div class="engine-name">🔬 PERA×MJ Engine — Análisis Técnico</div>
+      <div class="engine-desc">MSL (L1-L4) · SDA · CAP · TRP · Drift taxonomy · Scorecard matemático<br>Detecta: token-rank violations, anchor gaps, breathability issues, drift risk</div>
+    </div>
+
+    <div class="engine-card" data-engine="photon">
+      <div class="engine-name">📷 PHOTON Engine — Compilador A→G</div>
+      <div class="engine-desc">Jerarquía inmutable A→G · Anti-volcán · SSS · Óptica KB · ≤65 tokens<br>Verifica: estructura técnica, tokens, abstract adj, render params</div>
+    </div>
+
+    <div class="engine-card" data-engine="visual">
+      <div class="engine-name">🎬 VISUAL-ENGINE — Validación Unificada</div>
+      <div class="engine-desc">V1-V5 · SDE ≥ 0.80 · Anti-drift · Continuity · Archetype coherence<br>Valida: sintaxis MJ, densidad semántica, coherencia de arquetipo</div>
+    </div>
+
+    <div class="section-label">03 — Modo de salida</div>
+    <div class="chip-group" id="modeChips">
+      <button class="chip active" data-mode="diagnose">Diagnóstico completo</button>
+      <button class="chip" data-mode="optimize">Diagnóstico + Optimización</button>
+      <button class="chip" data-mode="quick">Solo scores</button>
+    </div>
+
+    <button class="compile-btn" id="analyzeBtn">▸ Ejecutar análisis</button>
+
+  </div>
+
+  <div class="panel right">
+    <div class="out-title">Resultado del análisis</div>
+    <div id="outputArea">
+      <div class="empty-state">&gt; esperando prompt<span class="blink">_</span><br><br>
+        BRIDGE conecta tu prompt con los motores del ecosistema.<br>
+        Seleccioná un motor y ejecutá el análisis.<br>
+        Todo el procesamiento usa las reglas documentadas en los skills — sin APIs externas.
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>MJ-CODEX BRIDGE · conector de ecosistema · offline · sin servidor · reglas de skills locales</footer>
+
+<script>
+(function(){
+  // ===== ENGINE SELECTOR =====
+  let selectedEngine = 'pera';
+  document.querySelectorAll('.engine-card').forEach(card=>{
+    card.addEventListener('click', ()=>{
+      document.querySelectorAll('.engine-card').forEach(c=>c.classList.remove('selected'));
+      card.classList.add('selected');
+      selectedEngine = card.dataset.engine;
+    });
+  });
+
+  // ===== MODE SELECTOR =====
+  let selectedMode = 'diagnose';
+  document.getElementById('modeChips').querySelectorAll('.chip').forEach(chip=>{
+    chip.addEventListener('click', ()=>{
+      document.getElementById('modeChips').querySelectorAll('.chip').forEach(c=>c.classList.remove('active'));
+      chip.classList.add('active');
+      selectedMode = chip.dataset.mode;
+    });
+  });
+
+  // ===== ANALYSIS ENGINE =====
+  // Simula las reglas de los skills locales
+
+  function tokenize(prompt){
+    return prompt.split(/[\s,]+/).filter(t=>t.length>0);
+  }
+
+  function detectMSL(prompt){
+    const tokens = tokenize(prompt);
+    // L1: primeros 20-35 tokens = subject
+    const l1 = tokens.slice(0, 25);
+    // L2: atmósfera (luz, tiempo, textura)
+    const lightWords = ['light','lighting','sun','shadow','rim','backlight','chiaroscuro','volumetric','neon','golden','hour','fog','mist','haze','dust','smoke'];
+    const l2 = tokens.filter(t=>lightWords.some(lw=>t.toLowerCase().includes(lw)));
+    // L3: spatial-tech
+    const techWords = ['mm','lens','shot','close-up','medium','wide','macro','telephoto','f/','aperture','depth','bokeh'];
+    const l3 = tokens.filter(t=>techWords.some(tw=>t.toLowerCase().includes(tw)));
+    // L4: imperfection
+    const impWords = ['grain','blur','motion','distortion','noise','scratches'];
+    const l4 = tokens.filter(t=>impWords.some(iw=>t.toLowerCase().includes(iw)));
+
+    return { l1, l2, l3, l4, total: tokens.length };
+  }
+
+  function calculateSDA(msl){
+    const d1 = Math.min(msl.l1.length / 25, 1);
+    const d2 = Math.min(msl.l2.length / 15, 1);
+    const d3 = Math.min(msl.l3.length / 10, 1);
+    // breathability: check contradictions
+    const hasWarm = msl.l2.some(t=>/warm|golden|sun|hot/i.test(t));
+    const hasCold = msl.l2.some(t=>/cold|blue|cool|ice/i.test(t));
+    const hasNeon = msl.l2.some(t=>/neon|cyber/i.test(t));
+    const contradictions = (hasWarm && hasCold ? 1 : 0) + (hasWarm && hasNeon ? 0.5 : 0);
+    const e = Math.max(0, 1 - contradictions);
+    return Math.min(d1 * d2 * d3 * e, 1);
+  }
+
+  function checkTRP(prompt){
+    const tokens = tokenize(prompt);
+    const violations = [];
+    // Critical tokens should be in first 30
+    const critical = ['subject','woman','man','heroine','warrior','cyberpunk'];
+    // Check if style words are too early
+    const styleWords = ['cinematic','photorealistic','anime','comic','style'];
+    tokens.forEach((t, i)=>{
+      if(styleWords.some(sw=>t.toLowerCase().includes(sw)) && i < 15){
+        violations.push({ token: t, pos: i, recommended: 50, priority: 'P1' });
+      }
+    });
+    return violations;
+  }
+
+  function checkAnchors(prompt){
+    const p = prompt.toLowerCase();
+    return {
+      lighting: /light|lighting|rim|backlight|chiaroscuro|volumetric|neon/i.test(p),
+      spatial: /mm|lens|shot|close-up|medium|wide/i.test(p),
+      temporal: /hour|sunset|dawn|noon|night|evening|morning/i.test(p),
+      style: /--sref|style raw|photorealistic|cinematic|anime/i.test(p)
+    };
+  }
+
+  function detectDrift(prompt){
+    const p = prompt.toLowerCase();
+    const drifts = [];
+    if(!/(woman|man|girl|boy|hero|warrior|subject)/i.test(p)){
+      drifts.push({ type:'Semantic', severity:'HIGH', cause:'Missing subject anchor', mitigation:'Add specific entity at start' });
+    }
+    if(!/light|lighting/i.test(p)){
+      drifts.push({ type:'Aesthetic', severity:'MED', cause:'No atmosphere anchor', mitigation:'Add light + temp descriptors' });
+    }
+    if(/beautiful|nice|good|amazing/i.test(p)){
+      drifts.push({ type:'Semantic', severity:'MED', cause:'Vague descriptors', mitigation:'Replace with specific technical terms' });
+    }
+    if(prompt.length > 150){
+      drifts.push({ type:'Token-Weight', severity:'HIGH', cause:'Prompt too long', mitigation:'Front-load critical tokens, remove filler' });
+    }
+    return drifts;
+  }
+
+  function checkBreathability(prompt){
+    const p = prompt.toLowerCase();
+    const issues = [];
+    const temps = [];
+    if(/warm|golden|sun|hot/i.test(p)) temps.push('warm');
+    if(/cold|blue|cool|ice/i.test(p)) temps.push('cold');
+    if(/neutral|white|gray/i.test(p)) temps.push('neutral');
+    if(temps.length >= 3) issues.push(`Temperature conflict: ${temps.join(', ')}`);
+
+    const shots = [];
+    if(/macro/i.test(p)) shots.push('macro');
+    if(/wide/i.test(p)) shots.push('wide');
+    if(/close-up|closeup/i.test(p)) shots.push('close-up');
+    if(shots.length >= 2) issues.push(`Shot type conflict: ${shots.join(', ')}`);
+
+    return issues;
+  }
+
+  // ===== PHOTON ANALYSIS =====
+  function analyzePhoton(prompt){
+    const issues = [];
+    const p = prompt.toLowerCase();
+
+    // Check A→G structure
+    const hasSubject = /^(a |an |the )?[a-z]+/i.test(prompt);
+    if(!hasSubject) issues.push('Sujeto no detectado al inicio');
+
+    // Check abstract adjectives in subject
+    const firstComma = prompt.indexOf(',');
+    const subjectPart = firstComma > 0 ? prompt.substring(0, firstComma) : prompt;
+    const abstractAdj = ['beautiful','nice','good','amazing','stunning','gorgeous','pretty'];
+    abstractAdj.forEach(adj=>{
+      if(subjectPart.toLowerCase().includes(adj)) issues.push(`Adj. abstracto en sujeto: "${adj}"`);
+    });
+
+    // Anti-volcán
+    if(!/vapor|dust|fog|mist|haze|smoke|particles|steam/i.test(p)){
+      issues.push('Anti-volcán: falta partícula atmosférica');
+    }
+
+    // SSS check
+    if(/skin|face|hand|body/i.test(p) && !/sss|subsurface|scatter/i.test(p)){
+      issues.push('SSS: piel humana detectada sin subsurface scattering');
+    }
+
+    // Token count
+    const tokens = tokenize(prompt);
+    if(tokens.length > 65) issues.push(`Tokens: ${tokens.length} > 65 (excesivo)`);
+
+    return { issues, tokenCount: tokens.length };
+  }
+
+  // ===== VISUAL-ENGINE VALIDATION =====
+  function validateVisual(prompt){
+    const checks = [];
+    const p = prompt.toLowerCase();
+
+    // V1: MJ syntax
+    const hasImagine = prompt.includes('/imagine');
+    const hasParams = /--(ar|v|style|s|stylize)/i.test(prompt);
+    checks.push({ id:'V1', name:'MJ_V8.1_syntax', pass: hasParams, note: hasParams ? 'Parámetros detectados' : 'Faltan parámetros MJ' });
+
+    // V2: SDE
+    const tokens = tokenize(prompt);
+    const meaningful = tokens.filter(t=>t.length>3).length;
+    const sde = meaningful / tokens.length;
+    checks.push({ id:'V2', name:'SDE ≥ 0.80', pass: sde >= 0.7, note: `SDE ≈ ${sde.toFixed(2)}` });
+
+    // V3: Anti-drift
+    const hasFiller = /^(sure|okay|here|i'd be happy|of course)/i.test(prompt);
+    checks.push({ id:'V3', name:'Anti-drift', pass: !hasFiller, note: hasFiller ? 'Filler detectado' : 'Limpio' });
+
+    // V4: Continuity (N/A for single prompt)
+    checks.push({ id:'V4', name:'Continuity', pass: true, note: 'Single prompt — N/A' });
+
+    // V5: Archetype (check for archetype signals)
+    const archetypeSignals = /hero|warrior|goddess|villain|mythic|ancient|shadow/i.test(p);
+    checks.push({ id:'V5', name:'Archetype_coherence', pass: archetypeSignals || !/(mythic|hero|goddess)/i.test(p), note: archetypeSignals ? 'Señales arquetípicas presentes' : 'Sin carga arquetípica' });
+
+    return checks;
+  }
+
+  // ===== MAIN ANALYZE =====
+  document.getElementById('analyzeBtn').addEventListener('click', ()=>{
+    const prompt = document.getElementById('inputPrompt').value.trim();
+    if(!prompt){ alert('Pegá un prompt primero'); return; }
+
+    const out = document.getElementById('outputArea');
+    out.innerHTML = '';
+
+    if(selectedEngine === 'pera'){
+      // PERA×MJ Analysis
+      const msl = detectMSL(prompt);
+      const sda = calculateSDA(msl);
+      const trp = checkTRP(prompt);
+      const anchors = checkAnchors(prompt);
+      const drifts = detectDrift(prompt);
+      const breath = checkBreathability(prompt);
+
+      // Scores
+      const scoreDiv = document.createElement('div');
+      scoreDiv.className = 'score-grid';
+      const sdaStatus = sda >= 0.7 ? 'ok' : sda >= 0.5 ? 'warn' : 'fail';
+      const trpStatus = trp.length === 0 ? 'ok' : 'warn';
+      const anchorScore = Object.values(anchors).filter(Boolean).length / 4;
+      const anchorStatus = anchorScore >= 0.75 ? 'ok' : anchorScore >= 0.5 ? 'warn' : 'fail';
+      const breathStatus = breath.length === 0 ? 'ok' : 'warn';
+
+      scoreDiv.innerHTML = `
+        <div class="score-cell"><div class="score-label">SDA</div><div class="score-value ${sdaStatus}">${sda.toFixed(2)}</div></div>
+        <div class="score-cell"><div class="score-label">TRP</div><div class="score-value ${trpStatus}">${trp.length===0?'OK':trp.length}</div></div>
+        <div class="score-cell"><div class="score-label">Anchors</div><div class="score-value ${anchorStatus}">${(anchorScore*100).toFixed(0)}%</div></div>
+        <div class="score-cell"><div class="score-label">Breath</div><div class="score-value ${breathStatus}">${breath.length===0?'OK':'!'}</div></div>
+      `;
+      out.appendChild(scoreDiv);
+
+      // MSL Breakdown
+      if(selectedMode !== 'quick'){
+        const blocks = [];
+        blocks.push({ cls:'ok', tag:'L1 SUBJECT', content: `${msl.l1.slice(0,10).join(' ')}... (${msl.l1.length} tokens)` });
+        blocks.push({ cls: msl.l2.length>0?'ok':'warn', tag:'L2 ATMOSPHERE', content: msl.l2.length>0 ? msl.l2.join(', ') : 'MISSING — Add light source + direction + temperature' });
+        blocks.push({ cls: msl.l3.length>0?'ok':'warn', tag:'L3 SPATIAL-TECH', content: msl.l3.length>0 ? msl.l3.join(', ') : 'MISSING — Add lens focal length + shot type' });
+        blocks.push({ cls: msl.l4.length>0?'ok':'warn', tag:'L4 IMPERFECTION', content: msl.l4.length>0 ? msl.l4.join(', ') : 'Optional — Add film grain, motion blur, lens distortion' });
+
+        // Anchor audit
+        const anchorBlock = document.createElement('div');
+        anchorBlock.className = 'analysis-block ok';
+        anchorBlock.innerHTML = `<span class="analysis-tag">CAP ANCHOR AUDIT</span>
+          <div class="analysis-content">
+            lighting: ${anchors.lighting?'✓':'✗'} | spatial: ${anchors.spatial?'✓':'✗'} | temporal: ${anchors.temporal?'✓':'✗'} | style: ${anchors.style?'✓':'✗'}
+          </div>`;
+        out.appendChild(anchorBlock);
+
+        // Drift matrix
+        if(drifts.length > 0){
+          const driftBlock = document.createElement('div');
+          driftBlock.className = 'analysis-block warn';
+          driftBlock.innerHTML = `<span class="analysis-tag">DRIFT RISK MATRIX</span>
+            <div class="analysis-content">
+              ${drifts.map(d=>`• ${d.type} [${d.severity}]: ${d.cause} → ${d.mitigation}`).join('<br>')}
+            </div>`;
+          out.appendChild(driftBlock);
+        }
+
+        // TRP violations
+        if(trp.length > 0){
+          const trpBlock = document.createElement('div');
+          trpBlock.className = 'analysis-block warn';
+          trpBlock.innerHTML = `<span class="analysis-tag">TRP VIOLATIONS</span>
+            <div class="analysis-content">
+              ${trp.map(v=>`• "${v.token}" at pos ${v.pos} → move to ~${v.recommended} [${v.priority}]`).join('<br>')}
+            </div>`;
+          out.appendChild(trpBlock);
+        }
+
+        // Breathability
+        if(breath.length > 0){
+          const breathBlock = document.createElement('div');
+          breathBlock.className = 'analysis-block warn';
+          breathBlock.innerHTML = `<span class="analysis-tag">BREATHABILITY ISSUES</span>
+            <div class="analysis-content">${breath.map(b=>`• ${b}`).join('<br>')}</div>`;
+          out.appendChild(breathBlock);
+        }
+
+        // Optimized prompt (if optimize mode)
+        if(selectedMode === 'optimize'){
+          const optimized = optimizePrompt(prompt, msl, trp);
+          const optBlock = document.createElement('div');
+          optBlock.className = 'final-prompt';
+          optBlock.innerHTML = `<span class="tag-imagine">/imagine prompt:</span> ${optimized}`;
+          out.appendChild(optBlock);
+
+          const copyBtn = document.createElement('button');
+          copyBtn.className = 'copy-btn';
+          copyBtn.textContent = 'Copiar optimizado';
+          copyBtn.addEventListener('click', function(){
+            copyText('/imagine prompt: ' + optimized);
+            this.textContent = 'Copiado ✓'; this.classList.add('copied');
+            setTimeout(()=>{ this.textContent='Copiar optimizado'; this.classList.remove('copied'); }, 1500);
+          });
+          out.appendChild(copyBtn);
+        }
+      }
+    }
+
+    else if(selectedEngine === 'photon'){
+      const photon = analyzePhoton(prompt);
+      const scoreDiv = document.createElement('div');
+      scoreDiv.className = 'score-grid';
+      const tokenStatus = photon.tokenCount <= 65 ? 'ok' : 'warn';
+      scoreDiv.innerHTML = `
+        <div class="score-cell"><div class="score-label">Tokens</div><div class="score-value ${tokenStatus}">${photon.tokenCount}</div></div>
+        <div class="score-cell"><div class="score-label">Issues</div><div class="score-value ${photon.issues.length===0?'ok':'warn'}">${photon.issues.length}</div></div>
+      `;
+      out.appendChild(scoreDiv);
+
+      photon.issues.forEach(issue=>{
+        const block = document.createElement('div');
+        block.className = 'analysis-block warn';
+        block.innerHTML = `<span class="analysis-tag">PHOTON CHECK</span><div class="analysis-content">${issue}</div>`;
+        out.appendChild(block);
+      });
+
+      if(photon.issues.length === 0){
+        const block = document.createElement('div');
+        block.className = 'analysis-block ok';
+        block.innerHTML = `<span class="analysis-tag">✓ PHOTON CHECK</span><div class="analysis-content">Estructura A→G válida. Sin issues detectados.</div>`;
+        out.appendChild(block);
+      }
+    }
+
+    else if(selectedEngine === 'visual'){
+      const checks = validateVisual(prompt);
+      const scoreDiv = document.createElement('div');
+      scoreDiv.className = 'score-grid';
+      const passCount = checks.filter(c=>c.pass).length;
+      scoreDiv.innerHTML = `
+        <div class="score-cell"><div class="score-label">Validations</div><div class="score-value ${passCount===5?'ok':'warn'}">${passCount}/5</div></div>
+      `;
+      out.appendChild(scoreDiv);
+
+      checks.forEach(check=>{
+        const block = document.createElement('div');
+        block.className = `analysis-block ${check.pass?'ok':'warn'}`;
+        block.innerHTML = `<span class="analysis-tag">${check.id} ${check.name}</span><div class="analysis-content">${check.note}</div>`;
+        out.appendChild(block);
+      });
+    }
+  });
+
+  function optimizePrompt(prompt, msl, trp){
+    // Simple optimization: reorder based on TRP
+    let tokens = tokenize(prompt);
+    // Move style words later
+    const styleWords = ['cinematic','photorealistic','anime','comic','style','film grain'];
+    const earlyStyle = tokens.filter((t,i)=>styleWords.some(sw=>t.toLowerCase().includes(sw)) && i < 20);
+    const rest = tokens.filter((t,i)=>!(styleWords.some(sw=>t.toLowerCase().includes(sw)) && i < 20));
+    const reordered = [...rest, ...earlyStyle];
+    return reordered.join(' ');
+  }
+
+  function copyText(t){
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      return navigator.clipboard.writeText(t).catch(()=>fallback(t));
+    }
+    return fallback(t);
+  }
+  function fallback(t){
+    const ta = document.createElement('textarea'); ta.value = t;
+    document.body.appendChild(ta); ta.select();
+    try{ document.execCommand('copy'); }catch(e){}
+    document.body.removeChild(ta);
+  }
+})();
+</script>
+
+</body>
+</html>

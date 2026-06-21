@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MJ-CODEX UNIFIED v2 — Compilador Completo</title>
+<meta name="theme-color" content="#0B0E12">
+<style>
+  :root{
+    --bg:#0B0E12; --bg-panel:#0F1318; --bg-card:#12171D;
+    --text:#E8E6DF; --text-dim:#7C8591; --accent:#FF4D2E;
+    --line:#3A4048; --ok:#5BD9A8; --warn:#F2B84B; --seed:#4DD2E8;
+    --c-dc:#5B8CFF; --c-marvel:#FF4D2E; --c-anime:#4DD2E8;
+    --c-scifi:#9D7AFF; --c-fantasy:#FFB347;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{ background:var(--bg); color:var(--text); font-family:'Inter',sans-serif; min-height:100%; }
+  body{ display:flex; flex-direction:column; min-height:100vh; }
+  .mono{ font-family:'JetBrains Mono','Courier New',monospace; }
+
+  header{ padding:18px 24px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; }
+  header .brand{ font-family:'JetBrains Mono',monospace; font-size:15px; letter-spacing:0.5px; }
+  header .brand .v{ color:var(--accent); }
+  header .sub{ color:var(--text-dim); font-size:11px; font-family:'JetBrains Mono',monospace; margin-top:3px; }
+
+  .tabs{ display:flex; gap:0; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:10; background:var(--bg); }
+  .tab{ font-family:'JetBrains Mono',monospace; font-size:12px; padding:14px 18px; background:transparent; border:none;
+    color:var(--text-dim); cursor:pointer; border-bottom:2px solid transparent; transition:all .15s; }
+  .tab:hover{ color:var(--text); }
+  .tab.active{ color:var(--accent); border-bottom-color:var(--accent); }
+
+  .stage{ flex:1; overflow-y:auto; }
+  .panel{ padding:22px 24px 40px; max-width:1200px; margin:0 auto; }
+
+  .section-label{
+    font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:1.5px;
+    text-transform:uppercase; color:var(--text-dim); margin:24px 0 10px;
+    display:flex; align-items:center; gap:8px;
+  }
+  .section-label::after{ content:''; flex:1; height:1px; background:var(--line); }
+
+  .mode-badge{
+    display:inline-block; font-family:'JetBrains Mono',monospace; font-size:10px;
+    padding:4px 10px; border-radius:3px; border:1px solid var(--line); color:var(--text-dim);
+    margin-bottom:16px;
+  }
+  .mode-badge.active{ border-color:var(--accent); color:var(--accent); background:rgba(255,77,46,0.08); }
+
+  .grid-2{ display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:800px){ .grid-2{ grid-template-columns:1fr; } }
+
+  .card{
+    background:var(--bg-card); border:1px solid var(--line); border-left:3px solid var(--line);
+    border-radius:5px; padding:16px 18px; cursor:pointer; transition:all .15s;
+  }
+  .card:hover{ border-color:var(--text-dim); transform:translateY(-2px); }
+  .card.selected{ border-color:var(--accent); border-left-color:var(--accent); background:rgba(255,77,46,0.05); }
+  .card .card-title{ font-size:14px; font-weight:600; margin-bottom:6px; }
+  .card .card-desc{ font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--text-dim); line-height:1.5; }
+  .card .card-tag{ font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--accent); margin-top:8px; }
+
+  textarea, input[type=text], select{
+    width:100%; background:var(--bg-panel); border:1px solid var(--line); color:var(--text);
+    font-family:'JetBrains Mono',monospace; font-size:13px; padding:11px; border-radius:4px;
+  }
+  textarea{ min-height:70px; resize:vertical; line-height:1.5; }
+  textarea:focus, input:focus, select:focus{ outline:none; border-color:var(--accent); }
+
+  .chip-group{ display:flex; flex-wrap:wrap; gap:8px; }
+  .chip{
+    font-family:'JetBrains Mono',monospace; font-size:12px; padding:7px 12px;
+    border:1px solid var(--line); border-radius:3px; background:transparent;
+    color:var(--text-dim); cursor:pointer; user-select:none; transition:all .15s;
+  }
+  .chip:hover{ border-color:var(--text-dim); color:var(--text); }
+  .chip.active{ border-color:var(--accent); color:var(--accent); background:rgba(255,77,46,0.08); }
+
+  .compile-btn{
+    margin-top:24px; width:100%; background:var(--accent); color:#0B0E12; border:none;
+    font-family:'JetBrains Mono',monospace; font-size:13px; letter-spacing:1px; text-transform:uppercase;
+    padding:14px; border-radius:4px; cursor:pointer; font-weight:600; transition:filter .15s;
+  }
+  .compile-btn:hover{ filter:brightness(1.1); }
+
+  .final-prompt{
+    margin-top:20px; background:#000; border:1px solid var(--accent); border-radius:4px;
+    padding:16px; font-family:'JetBrains Mono',monospace; font-size:13px; line-height:1.6;
+    color:var(--text); word-break:break-word;
+  }
+  .final-prompt .tag-imagine{ color:var(--accent); font-weight:600; }
+
+  .copy-btn{
+    font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--text-dim);
+    background:transparent; border:1px solid var(--line); padding:6px 10px;
+    border-radius:3px; cursor:pointer; transition:all .15s;
+  }
+  .copy-btn:hover{ color:var(--text); border-color:var(--text-dim); }
+  .copy-btn.copied{ color:var(--ok); border-color:var(--ok); }
+
+  .preset-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:12px; }
+  .preset-card{
+    background:var(--bg-card); border:1px solid var(--line); border-left:3px solid var(--line);
+    border-radius:5px; padding:14px; cursor:pointer; transition:all .15s;
+  }
+  .preset-card:hover{ border-color:var(--text-dim); }
+  .preset-card.col-dc{ border-left-color:var(--c-dc); }
+  .preset-card.col-marvel{ border-left-color:var(--c-marvel); }
+  .preset-card.col-anime{ border-left-color:var(--c-anime); }
+  .preset-card.col-scifi{ border-left-color:var(--c-scifi); }
+  .preset-card.col-fantasy{ border-left-color:var(--c-fantasy); }
+  .preset-title{ font-size:13px; font-weight:600; margin-bottom:4px; }
+  .preset-coll{ font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--text-dim); }
+  .preset-narrative{ font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--text-dim); margin-top:8px; line-height:1.4; max-height:80px; overflow:hidden; }
+
+  .empty-state{ color:var(--text-dim); font-family:'JetBrains Mono',monospace; font-size:13px; line-height:1.7; padding:30px 0; text-align:center; }
+  .empty-state .blink{ animation:blink 1.1s steps(2) infinite; }
+  @keyframes blink{ 50%{ opacity:0; } }
+
+  footer{ border-top:1px solid var(--line); padding:12px 24px; font-family:'JetBrains Mono',monospace; font-size:10.5px; color:var(--text-dim); text-align:center; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="brand">MJ<span class="v">·</span>CODEX <span class="v">UNIFIED v2</span></div>
+    <div class="sub">6 MODOS // COMPILADOR + PRESETS + IMPACT + EVOLVE + LENS + BRIDGE // OFFLINE</div>
+  </div>
+</header>
+
+<div class="tabs" id="tabs">
+  <button class="tab active" data-tab="compile">⚡ COMPILE</button>
+  <button class="tab" data-tab="presets">▣ PRESETS</button>
+  <button class="tab" data-tab="impact">💥 IMPACT</button>
+  <button class="tab" data-tab="evolve">🧠 EVOLVE</button>
+  <button class="tab" data-tab="lens">📷 LENS</button>
+  <button class="tab" data-tab="bridge">🔌 BRIDGE</button>
+</div>
+
+<div class="stage">
+
+  <!-- ===================== MODO COMPILE ===================== -->
+  <div id="modeCompile" class="panel">
+    <div class="mode-badge active">MODO: COMPILADOR v1 (mejorado)</div>
+    <p style="color:var(--text-dim); font-size:13px; line-height:1.6; margin-bottom:20px;">
+      El compilador original con traducción ES→EN, reglas de exclusión corporal, modo passthrough y auditoría de eficiencia.
+    </p>
+    <div class="grid-2">
+      <div>
+        <div class="section-label">Input libre (ES o EN)</div>
+        <textarea id="compileInput" placeholder="Describe el sujeto en español..."></textarea>
+        <div class="section-label">Físico</div>
+        <div class="chip-group" id="compilePhysique">
+          <button class="chip" data-physique="lean">Lean</button>
+          <button class="chip" data-physique="toned">Toned</button>
+          <button class="chip" data-physique="heavy">Heavily muscled</button>
+          <button class="chip" data-physique="curvy">Curvy</button>
+        </div>
+        <div class="section-label">Estilo</div>
+        <div class="chip-group" id="compileStyle">
+          <button class="chip" data-style="cinema">Cinema</button>
+          <button class="chip" data-style="foto">Foto</button>
+          <button class="chip" data-style="anime">Anime</button>
+          <button class="chip" data-style="comic">Comic</button>
+        </div>
+        <button class="compile-btn" onclick="alert('COMPILE: Usá el compilador original (mj-codex.html) por ahora. Este es el hub unificado.')">▸ Compilar</button>
+      </div>
+      <div>
+        <div class="section-label">Output</div>
+        <div class="empty-state">&gt; seleccioná modo y ejecutá<span class="blink">_</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== MODO PRESETS ===================== -->
+  <div id="modePresets" class="panel" style="display:none;">
+    <div class="mode-badge active">MODO: CATÁLOGO DE PRESETS</div>
+    <div class="chip-group" style="margin-bottom:16px;">
+      <button class="chip active" data-filter="all">Todos</button>
+      <button class="chip" data-filter="dc">DC</button>
+      <button class="chip" data-filter="marvel">Marvel</button>
+      <button class="chip" data-filter="anime">Anime</button>
+      <button class="chip" data-filter="scifi">Sci-Fi</button>
+      <button class="chip" data-filter="fantasy">Fantasy</button>
+    </div>
+    <div class="preset-grid" id="presetsGrid"></div>
+  </div>
+
+  <!-- ===================== MODO IMPACT ===================== -->
+  <div id="modeImpact" class="panel" style="display:none;">
+    <div class="mode-badge active">MODO: IMPACT (físico+abs anclado)</div>
+    <p style="color:var(--text-dim); font-size:13px; line-height:1.6; margin-bottom:20px;">
+      Físico + ABS como ancla fija. Variantes controladas por ejes rotativos. Seed escalonado.
+    </p>
+    <div class="grid-2">
+      <div>
+        <div class="section-label">Sujeto</div>
+        <textarea id="impactSubject" placeholder="Describe el sujeto..."></textarea>
+        <div class="section-label">Estilo</div>
+        <div class="chip-group" id="impactStyle">
+          <button class="chip active" data-istyle="foto">Foto</button>
+          <button class="chip" data-istyle="cinema">Cinema</button>
+          <button class="chip" data-istyle="anime">Anime</button>
+          <button class="chip" data-istyle="comic">Comic</button>
+        </div>
+        <div class="section-label">Material</div>
+        <div class="chip-group" id="impactMaterial">
+          <button class="chip" data-mat="leather">Cuero</button>
+          <button class="chip" data-mat="latex">Látex</button>
+          <button class="chip" data-mat="mesh">Malla</button>
+          <button class="chip" data-mat="metal">Metal</button>
+          <button class="chip" data-mat="fabric">Tela</button>
+          <button class="chip" data-mat="silk">Seda</button>
+        </div>
+        <button class="compile-btn" onclick="generateImpact()">▸ Generar variantes</button>
+      </div>
+      <div>
+        <div class="section-label">Variantes</div>
+        <div id="impactOutput"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== MODO EVOLVE ===================== -->
+  <div id="modeEvolve" class="panel" style="display:none;">
+    <div class="mode-badge active">MODO: EVOLVE (memoria de iteraciones)</div>
+    <p style="color:var(--text-dim); font-size:13px; line-height:1.6; margin-bottom:20px;">
+      Registrá resultados de Midjourney. EVOLVE detecta patrones y sugiere correcciones automáticas.
+    </p>
+    <div class="grid-2">
+      <div>
+        <div class="section-label">Prompt que usaste</div>
+        <textarea id="evolvePrompt" placeholder="Pegá el prompt..."></textarea>
+        <div class="section-label">¿Qué pasó?</div>
+        <div class="chip-group">
+          <button class="chip" data-issue="hands">Manos deformes</button>
+          <button class="chip" data-issue="face">Rosto mal</button>
+          <button class="chip" data-issue="anatomy">Anatomía rota</button>
+          <button class="chip" data-issue="lighting">Luz no funcionó</button>
+          <button class="chip" data-issue="style">Estilo drifted</button>
+        </div>
+        <button class="compile-btn" onclick="alert('EVOLVE: Usá la app dedicada (mj-codex-evolve.html) por ahora.')">▸ Registrar</button>
+      </div>
+      <div>
+        <div class="section-label">Patrones detectados</div>
+        <div class="empty-state">Sin datos aún</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== MODO LENS ===================== -->
+  <div id="modeLens" class="panel" style="display:none;">
+    <div class="mode-badge active">MODO: LENS (imagen → prompt)</div>
+    <p style="color:var(--text-dim); font-size:13px; line-height:1.6; margin-bottom:20px;">
+      Análisis inverso. Describí lo que ves en una imagen y LENS compila el prompt técnico.
+    </p>
+    <div class="grid-2">
+      <div>
+        <div class="section-label">Sujeto que ves</div>
+        <textarea id="lensSubject" placeholder="¿Quién o qué es?"></textarea>
+        <div class="section-label">Iluminación</div>
+        <div class="chip-group">
+          <button class="chip" data-lenslight="soft">Suave</button>
+          <button class="chip" data-lenslight="hard">Dura</button>
+          <button class="chip" data-lenslight="rim">Rim</button>
+          <button class="chip" data-lenslight="chiaroscuro">Chiaroscuro</button>
+        </div>
+        <div class="section-label">Óptica (inferida)</div>
+        <div class="chip-group">
+          <button class="chip" data-lenscam="wide">Gran angular</button>
+          <button class="chip" data-lenscam="normal">Normal</button>
+          <button class="chip" data-lenscam="portrait">Retrato</button>
+        </div>
+        <button class="compile-btn" onclick="alert('LENS: Usá la app dedicada (mj-codex-lens.html) por ahora.')">▸ Compilar inverso</button>
+      </div>
+      <div>
+        <div class="section-label">Prompt compilado</div>
+        <div class="empty-state">&gt; esperando descripción<span class="blink">_</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== MODO BRIDGE ===================== -->
+  <div id="modeBridge" class="panel" style="display:none;">
+    <div class="mode-badge active">MODO: BRIDGE (conector de skills)</div>
+    <p style="color:var(--text-dim); font-size:13px; line-height:1.6; margin-bottom:20px;">
+      Conectá tu prompt con los motores del ecosistema: PERA×MJ, PHOTON, VISUAL-ENGINE.
+    </p>
+    <div class="grid-2">
+      <div>
+        <div class="section-label">Prompt a analizar</div>
+        <textarea id="bridgePrompt" placeholder="Pegá el prompt para análisis..."></textarea>
+        <div class="section-label">Motor</div>
+        <div class="chip-group">
+          <button class="chip active" data-bridge="pera">PERA×MJ</button>
+          <button class="chip" data-bridge="photon">PHOTON</button>
+          <button class="chip" data-bridge="visual">VISUAL-ENGINE</button>
+        </div>
+        <button class="compile-btn" onclick="alert('BRIDGE: Usá la app dedicada (mj-codex-bridge.html) por ahora.')">▸ Analizar</button>
+      </div>
+      <div>
+        <div class="section-label">Resultado</div>
+        <div class="empty-state">&gt; seleccioná motor<span class="blink">_</span></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<footer>MJ-CODEX UNIFIED v2 · hub central · 6 modos · offline · sin servidor</footer>
+
+<script>
+(function(){
+  // ===== TABS =====
+  const tabs = document.querySelectorAll('.tab');
+  const panels = {
+    compile: document.getElementById('modeCompile'),
+    presets: document.getElementById('modePresets'),
+    impact: document.getElementById('modeImpact'),
+    evolve: document.getElementById('modeEvolve'),
+    lens: document.getElementById('modeLens'),
+    bridge: document.getElementById('modeBridge')
+  };
+
+  tabs.forEach(tab=>{
+    tab.addEventListener('click', ()=>{
+      tabs.forEach(t=>t.classList.remove('active'));
+      tab.classList.add('active');
+      Object.values(panels).forEach(p=>p.style.display='none');
+      panels[tab.dataset.tab].style.display='block';
+    });
+  });
+
+  // ===== PRESETS DATA =====
+  const PRESETS = [
+    { coll:'dc', title:'Vigilante felina', narrative:'A lithe agile catburglar heroine in a sleek black leather catsuit...' },
+    { coll:'marvel', title:'Aracnida ágil', narrative:'An agile arachnid-themed heroine in a red and black web-patterned suit...' },
+    { coll:'anime', title:'Guerrera shonen', narrative:'A determined anime warrior girl in a battle-worn martial uniform...' },
+    { coll:'scifi', title:'Mercenaria cyberpunk', narrative:'A cyberpunk mercenary woman in a high-tech tactical bodysuit...' },
+    { coll:'fantasy', title:'Reina dragón', narrative:'A dragon queen woman in dark scaled armor...' },
+  ];
+
+  function renderPresets(filter='all'){
+    const grid = document.getElementById('presetsGrid');
+    const list = filter==='all' ? PRESETS : PRESETS.filter(p=>p.coll===filter);
+    grid.innerHTML = list.map(p=>`
+      <div class="preset-card col-${p.coll}">
+        <div class="preset-title">${p.title}</div>
+        <div class="preset-coll">${p.coll.toUpperCase()}</div>
+        <div class="preset-narrative">${p.narrative}</div>
+      </div>
+    `).join('');
+  }
+  renderPresets();
+
+  document.querySelectorAll('[data-filter]').forEach(chip=>{
+    chip.addEventListener('click', ()=>{
+      document.querySelectorAll('[data-filter]').forEach(c=>c.classList.remove('active'));
+      chip.classList.add('active');
+      renderPresets(chip.dataset.filter);
+    });
+  });
+
+  // ===== IMPACT =====
+  window.generateImpact = function(){
+    const subject = document.getElementById('impactSubject').value.trim();
+    if(!subject){ alert('Describí el sujeto'); return; }
+    const out = document.getElementById('impactOutput');
+    out.innerHTML = '<div class="final-prompt"><span class="tag-imagine">/imagine prompt:</span> ' + 
+      'A toned athletic ' + subject + ', chiseled defined abs, elongated athletic torso, ' +
+      'standing in a confident power pose with direct gaze, dramatic lighting, photorealistic ' +
+      '--ar 4:5 --v 8.1 --style raw --stylize 100 --hd</div>';
+  };
+})();
+</script>
+
+</body>
+</html>
